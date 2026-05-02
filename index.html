@@ -330,6 +330,18 @@
             background: #667eea;
             color: white;
         }
+
+        .score-details {
+            background: #f0f0f0;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 0.95em;
+        }
+
+        .score-details p {
+            margin: 5px 0;
+        }
     </style>
 </head>
 <body>
@@ -429,7 +441,7 @@
             </div>
             
             <div id="exerciseContent" style="display: none;">
-                <button class="back-btn" onclick="showSection('exercises')">← Retour</button>
+                <button class="back-btn" onclick="backToExercises()">← Retour</button>
                 <div class="exercise">
                     <h2 id="exerciseTitle">Exercice</h2>
                     
@@ -445,10 +457,15 @@
                     </div>
                     
                     <div class="progress">
-                        <div>Progression: <span id="progressText">0/10</span></div>
+                        <div>Progression: <span id="progressText">0/5</span></div>
                         <div class="progress-bar">
                             <div class="progress-fill" id="progressFill" style="width: 0%"></div>
                         </div>
+                    </div>
+
+                    <div class="score-details">
+                        <p><strong>Score cette série:</strong> <span id="seriesScore">0</span> points</p>
+                        <p><strong>Bonnes réponses:</strong> <span id="seriesCorrect">0</span>/5</p>
                     </div>
                 </div>
             </div>
@@ -481,8 +498,8 @@
                         <div class="stat-value" id="statMaxLevel">1</div>
                     </div>
                     <div class="stat-card">
-                        <h4>Temps Moyen</h4>
-                        <div class="stat-value" id="statAvgTime">-</div>
+                        <h4>Séries Complétées</h4>
+                        <div class="stat-value" id="statSeriesCompleted">0</div>
                     </div>
                 </div>
             </div>
@@ -490,6 +507,158 @@
     </div>
     
     <script>
+        // Base de données des questions par opération et niveau
+        const questionsDatabase = {
+            addition: {
+                1: [
+                    { question: '2 + 6', answer: 8 },
+                    { question: '7 + 3', answer: 10 },
+                    { question: '2 + 9', answer: 11 },
+                    { question: '4 + 5', answer: 9 },
+                    { question: '3 + 8', answer: 11 }
+                ],
+                2: [
+                    { question: '13 + 5', answer: 18 },
+                    { question: '63 + 34', answer: 97 },
+                    { question: '25 + 12', answer: 37 },
+                    { question: '48 + 21', answer: 69 },
+                    { question: '37 + 15', answer: 52 }
+                ],
+                3: [
+                    { question: '99 + 24', answer: 123 },
+                    { question: '126 + 43', answer: 169 },
+                    { question: '234 + 156', answer: 390 },
+                    { question: '178 + 245', answer: 423 },
+                    { question: '312 + 187', answer: 499 }
+                ],
+                4: [
+                    { question: '456 + 234', answer: 690 },
+                    { question: '789 + 321', answer: 1110 },
+                    { question: '567 + 432', answer: 999 },
+                    { question: '654 + 345', answer: 999 },
+                    { question: '823 + 176', answer: 999 }
+                ],
+                5: [
+                    { question: '1234 + 5678', answer: 6912 },
+                    { question: '2345 + 6789', answer: 9134 },
+                    { question: '3456 + 4567', answer: 8023 },
+                    { question: '5678 + 3456', answer: 9134 },
+                    { question: '4567 + 2345', answer: 6912 }
+                ]
+            },
+            subtraction: {
+                1: [
+                    { question: '10 - 3', answer: 7 },
+                    { question: '9 - 4', answer: 5 },
+                    { question: '8 - 2', answer: 6 },
+                    { question: '12 - 5', answer: 7 },
+                    { question: '15 - 6', answer: 9 }
+                ],
+                2: [
+                    { question: '45 - 12', answer: 33 },
+                    { question: '78 - 23', answer: 55 },
+                    { question: '56 - 34', answer: 22 },
+                    { question: '89 - 45', answer: 44 },
+                    { question: '67 - 28', answer: 39 }
+                ],
+                3: [
+                    { question: '234 - 56', answer: 178 },
+                    { question: '456 - 123', answer: 333 },
+                    { question: '789 - 234', answer: 555 },
+                    { question: '567 - 345', answer: 222 },
+                    { question: '876 - 432', answer: 444 }
+                ],
+                4: [
+                    { question: '1234 - 567', answer: 667 },
+                    { question: '2345 - 678', answer: 1667 },
+                    { question: '3456 - 789', answer: 2667 },
+                    { question: '4567 - 890', answer: 3677 },
+                    { question: '5678 - 901', answer: 4777 }
+                ],
+                5: [
+                    { question: '12345 - 6789', answer: 5556 },
+                    { question: '23456 - 7890', answer: 15566 },
+                    { question: '34567 - 8901', answer: 25666 },
+                    { question: '45678 - 9012', answer: 36666 },
+                    { question: '56789 - 10123', answer: 46666 }
+                ]
+            },
+            multiplication: {
+                1: [
+                    { question: '2 × 3', answer: 6 },
+                    { question: '4 × 5', answer: 20 },
+                    { question: '3 × 7', answer: 21 },
+                    { question: '6 × 2', answer: 12 },
+                    { question: '5 × 4', answer: 20 }
+                ],
+                2: [
+                    { question: '12 × 3', answer: 36 },
+                    { question: '15 × 4', answer: 60 },
+                    { question: '25 × 2', answer: 50 },
+                    { question: '13 × 5', answer: 65 },
+                    { question: '11 × 6', answer: 66 }
+                ],
+                3: [
+                    { question: '23 × 12', answer: 276 },
+                    { question: '34 × 15', answer: 510 },
+                    { question: '45 × 11', answer: 495 },
+                    { question: '32 × 13', answer: 416 },
+                    { question: '28 × 14', answer: 392 }
+                ],
+                4: [
+                    { question: '123 × 12', answer: 1476 },
+                    { question: '234 × 15', answer: 3510 },
+                    { question: '345 × 11', answer: 3795 },
+                    { question: '456 × 13', answer: 5928 },
+                    { question: '567 × 14', answer: 7938 }
+                ],
+                5: [
+                    { question: '1234 × 12', answer: 14808 },
+                    { question: '2345 × 15', answer: 35175 },
+                    { question: '3456 × 11', answer: 38016 },
+                    { question: '4567 × 13', answer: 59371 },
+                    { question: '5678 × 14', answer: 79492 }
+                ]
+            },
+            division: {
+                1: [
+                    { question: '6 ÷ 2', answer: 3 },
+                    { question: '20 ÷ 4', answer: 5 },
+                    { question: '21 ÷ 3', answer: 7 },
+                    { question: '12 ÷ 2', answer: 6 },
+                    { question: '20 ÷ 5', answer: 4 }
+                ],
+                2: [
+                    { question: '36 ÷ 3', answer: 12 },
+                    { question: '60 ÷ 4', answer: 15 },
+                    { question: '50 ÷ 2', answer: 25 },
+                    { question: '65 ÷ 5', answer: 13 },
+                    { question: '66 ÷ 6', answer: 11 }
+                ],
+                3: [
+                    { question: '276 ÷ 12', answer: 23 },
+                    { question: '510 ÷ 15', answer: 34 },
+                    { question: '495 ÷ 11', answer: 45 },
+                    { question: '416 ÷ 13', answer: 32 },
+                    { question: '392 ÷ 14', answer: 28 }
+                ],
+                4: [
+                    { question: '1476 ÷ 12', answer: 123 },
+                    { question: '3510 ÷ 15', answer: 234 },
+                    { question: '3795 ÷ 11', answer: 345 },
+                    { question: '5928 ÷ 13', answer: 456 },
+                    { question: '7938 ÷ 14', answer: 567 }
+                ],
+                5: [
+                    { question: '14808 ÷ 12', answer: 1234 },
+                    { question: '35175 ÷ 15', answer: 2345 },
+                    { question: '38016 ÷ 11', answer: 3456 },
+                    { question: '59371 ÷ 13', answer: 4567 },
+                    { question: '79492 ÷ 14', answer: 5678 }
+                ]
+            }
+        };
+
         // État de l'application
         let appState = {
             totalScore: 0,
@@ -497,11 +666,12 @@
             correctAnswers: 0,
             wrongAnswers: 0,
             currentOperation: null,
-            currentQuestion: null,
-            currentAnswer: null,
-            questionsAnswered: 0,
+            currentQuestionIndex: 0,
+            currentQuestions: [],
+            seriesScore: 0,
+            seriesCorrect: 0,
             maxLevel: 1,
-            startTime: null
+            seriesCompleted: 0
         };
         
         // Charger les données sauvegardées
@@ -527,6 +697,12 @@
                 updateStats();
             }
         }
+
+        // Retour aux exercices
+        function backToExercises() {
+            document.getElementById('exerciseContent').style.display = 'none';
+            showSection('exercises');
+        }
         
         // Mettre à jour le tableau des scores
         function updateScoreBoard() {
@@ -534,45 +710,19 @@
             document.getElementById('currentLevel').textContent = appState.currentLevel;
             document.getElementById('correctAnswers').textContent = appState.correctAnswers;
         }
-        
-        // Générer une question
-        function generateQuestion(operation, level) {
-            let num1, num2, answer, question;
-            const difficulty = Math.min(level, 10);
-            const maxNum = difficulty * 10;
-            
-            num1 = Math.floor(Math.random() * maxNum) + 1;
-            num2 = Math.floor(Math.random() * maxNum) + 1;
-            
-            switch(operation) {
-                case 'addition':
-                    answer = num1 + num2;
-                    question = `${num1} + ${num2}`;
-                    break;
-                case 'subtraction':
-                    if (num1 < num2) [num1, num2] = [num2, num1];
-                    answer = num1 - num2;
-                    question = `${num1} - ${num2}`;
-                    break;
-                case 'multiplication':
-                    answer = num1 * num2;
-                    question = `${num1} × ${num2}`;
-                    break;
-                case 'division':
-                    answer = num1;
-                    num1 = num1 * num2;
-                    question = `${num1} ÷ ${num2}`;
-                    break;
-            }
-            
-            return { question, answer };
+
+        // Obtenir les questions pour un niveau
+        function getQuestionsForLevel(operation, level) {
+            return questionsDatabase[operation][level] || [];
         }
         
         // Démarrer un exercice
         function startExercise(operation) {
             appState.currentOperation = operation;
-            appState.questionsAnswered = 0;
-            appState.startTime = Date.now();
+            appState.currentLevel = 1;
+            appState.currentQuestionIndex = 0;
+            appState.seriesScore = 0;
+            appState.seriesCorrect = 0;
             
             const titles = {
                 'addition': '➕ Addition',
@@ -590,8 +740,11 @@
             }
             document.getElementById('levelSelector').innerHTML = levelHTML;
             
+            // Charger les questions du niveau 1
+            appState.currentQuestions = getQuestionsForLevel(operation, 1);
+            
             document.getElementById('exerciseContent').style.display = 'block';
-            document.getElementById('exercises').style.display = 'none';
+            showSection('exercises');
             
             nextQuestion();
         }
@@ -599,15 +752,25 @@
         // Définir le niveau
         function setLevel(level) {
             appState.currentLevel = level;
+            appState.currentQuestionIndex = 0;
+            appState.seriesScore = 0;
+            appState.seriesCorrect = 0;
+            
             document.querySelectorAll('.level-btn').forEach(btn => btn.classList.remove('active'));
             event.target.classList.add('active');
+            
+            appState.currentQuestions = getQuestionsForLevel(appState.currentOperation, level);
             nextQuestion();
         }
         
         // Question suivante
         function nextQuestion() {
-            const q = generateQuestion(appState.currentOperation, appState.currentLevel);
-            appState.currentQuestion = q;
+            if (appState.currentQuestionIndex >= appState.currentQuestions.length) {
+                endSeries();
+                return;
+            }
+            
+            const q = appState.currentQuestions[appState.currentQuestionIndex];
             document.getElementById('questionDisplay').textContent = q.question;
             document.getElementById('answerInput').value = '';
             document.getElementById('answerInput').focus();
@@ -617,7 +780,7 @@
         // Vérifier la réponse
         function checkAnswer() {
             const userAnswer = parseInt(document.getElementById('answerInput').value);
-            const correctAnswer = appState.currentQuestion.answer;
+            const correctAnswer = appState.currentQuestions[appState.currentQuestionIndex].answer;
             const feedback = document.getElementById('feedback');
             
             if (isNaN(userAnswer)) {
@@ -625,12 +788,14 @@
                 return;
             }
             
-            appState.questionsAnswered++;
-            
+            let points = 0;
             if (userAnswer === correctAnswer) {
                 appState.correctAnswers++;
-                appState.totalScore += appState.currentLevel * 10;
-                feedback.innerHTML = '<div class="feedback correct">✅ Correct ! Bravo !</div>';
+                appState.seriesCorrect++;
+                points = appState.currentLevel * 10;
+                appState.seriesScore += points;
+                appState.totalScore += points;
+                feedback.innerHTML = `<div class="feedback correct">✅ Correct ! +${points} points</div>`;
                 
                 if (appState.currentLevel > appState.maxLevel) {
                     appState.maxLevel = appState.currentLevel;
@@ -641,24 +806,38 @@
             }
             
             updateScoreBoard();
+            updateSeriesScore();
             saveState();
             
-            const progressPercent = (appState.questionsAnswered / 10) * 100;
-            document.getElementById('progressFill').style.width = progressPercent + '%';
-            document.getElementById('progressText').textContent = `${appState.questionsAnswered}/10`;
+            appState.currentQuestionIndex++;
             
-            if (appState.questionsAnswered >= 10) {
-                setTimeout(() => {
-                    if (confirm('Série de 10 questions terminée ! Veux-tu continuer ?')) {
-                        appState.questionsAnswered = 0;
-                        nextQuestion();
-                    } else {
-                        document.getElementById('exerciseContent').style.display = 'none';
-                        document.getElementById('exercises').style.display = 'block';
-                    }
-                }, 500);
+            const progressPercent = (appState.currentQuestionIndex / appState.currentQuestions.length) * 100;
+            document.getElementById('progressFill').style.width = progressPercent + '%';
+            document.getElementById('progressText').textContent = `${appState.currentQuestionIndex}/${appState.currentQuestions.length}`;
+            
+            setTimeout(nextQuestion, 1500);
+        }
+
+        // Mettre à jour le score de la série
+        function updateSeriesScore() {
+            document.getElementById('seriesScore').textContent = appState.seriesScore;
+            document.getElementById('seriesCorrect').textContent = appState.seriesCorrect;
+        }
+
+        // Fin de la série
+        function endSeries() {
+            appState.seriesCompleted++;
+            const message = `Série terminée ! Score: ${appState.seriesScore} points (${appState.seriesCorrect}/5 bonnes réponses)`;
+            
+            if (confirm(message + '\n\nVeux-tu faire une autre série ?')) {
+                appState.currentQuestionIndex = 0;
+                appState.seriesScore = 0;
+                appState.seriesCorrect = 0;
+                appState.currentQuestions = getQuestionsForLevel(appState.currentOperation, appState.currentLevel);
+                updateSeriesScore();
+                nextQuestion();
             } else {
-                setTimeout(nextQuestion, 1000);
+                backToExercises();
             }
         }
         
@@ -672,7 +851,7 @@
             document.getElementById('statWrongAnswers').textContent = appState.wrongAnswers;
             document.getElementById('statSuccessRate').textContent = successRate + '%';
             document.getElementById('statMaxLevel').textContent = appState.maxLevel;
-            document.getElementById('statAvgTime').textContent = '-';
+            document.getElementById('statSeriesCompleted').textContent = appState.seriesCompleted;
         }
         
         // Initialiser
